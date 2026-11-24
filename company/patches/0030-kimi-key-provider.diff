@@ -7,7 +7,7 @@
 # Revert: git -C starnet apply -R ../company/patches/0030-kimi-key-provider.diff
 --- a/sidecar/providers/registry.js
 +++ b/sidecar/providers/registry.js
-@@ -146,6 +146,46 @@
+@@ -146,6 +146,49 @@
        ],
        order: 12
      },
@@ -33,6 +33,9 @@
 +      chatPath: '/chat/completions',
 +      modelsPath: '/models',
 +      defaultReasoningEffort: 'none',
++      wireReasoningEffort: true,
++      reasoningOffEffort: 'none',
++      replayReasoningContent: true,
 +      unmetered: true,
 +      credentialPool: false,
 +      supportsTools: true,

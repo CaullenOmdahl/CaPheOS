@@ -25,6 +25,8 @@ assert.strictEqual(kimiKey.authType, 'api_key');
 assert.strictEqual(kimiKey.keyRequired, true);
 assert.strictEqual(kimiKey.requiresBaseUrl, true);
 assert.strictEqual(kimiKey.adapter, 'openai-compatible');
+assert.strictEqual(kimiKey.replayReasoningContent, true);
+assert.strictEqual(kimiKey.wireReasoningEffort, true);
 assert.strictEqual(reg.normalizeProviderId('kimicode'), 'kimi-key');
 assert.strictEqual(reg.normalizeProviderId('moonshot-api'), 'kimi-key');
 
