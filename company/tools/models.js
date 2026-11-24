@@ -649,6 +649,8 @@ function hireChain(cand, providers, pol) {
   const rm = (pol.routing && pol.routing.models) || {};
   const subs = [rm.sonnet, rm.haiku, rm.minimax].filter(Boolean).concat([{ provider: 'claude-cli', model: 'claude-sonnet-5-5' }]);
   if (!out.some(e => SUBS.includes(e.provider))) { const s = subs.find(e => e && SUBS.includes(e.provider) && conn(e.provider) && ok(e)); if (s) add(s); }
+  const kimi = { provider: 'kimi-key', model: 'kimi-for-coding' };
+  if (conn(kimi.provider) && ok(kimi)) add(kimi);
   // the free fallback last, behind every subscription and paid entry (docs/FREE-MODELS.md); only while the policy allows it
   if (out.length && FM.aliasAllowed(pol)) add({ provider: FM.PROVIDER, model: FM.ALIAS });
   return out;
