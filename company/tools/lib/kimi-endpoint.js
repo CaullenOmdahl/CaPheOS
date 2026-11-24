@@ -58,7 +58,7 @@ function customUrl(raw, other) {
 function resolve(input) {
   if (input && typeof input === 'object' && input.region !== undefined) {
     const region = String(input.region || '').trim().toLowerCase();
-    if (REGIONS[region]) return Object.assign({}, REGIONS[region], { custom: false, warnings: [], stored: true });
+    if (REGIONS[region]) return Object.assign({ ok: true }, REGIONS[region], { custom: false, warnings: [], stored: true });
     if (region !== 'custom') return { ok: false, error: 'the Kimi endpoint is cn, global, moonshot-global, moonshot-cn or custom (not "' + region.slice(0, 20) + '")' };
     const u = customUrl(input.baseUrl, input.other === true);
     if (!u.ok) return u;
