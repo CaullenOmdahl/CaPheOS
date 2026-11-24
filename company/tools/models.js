@@ -65,7 +65,7 @@ const SETTLE_MIN = 10;
 const FAILOVER = { mode: 'live', errorsInARow: 3, errorHoldMin: 60, recoverAfterMin: 30, upAtMostEveryMin: 60 };
 const MAX_CHAIN = 8;
 const SUBS = ['claude-cli', 'custom'];
-const NAMES = { 'claude-cli': 'Claude', custom: 'MiniMax', deepseek: 'DeepSeek', openrouter: 'OpenRouter' };
+const NAMES = { 'claude-cli': 'Claude', custom: 'MiniMax', deepseek: 'DeepSeek', openrouter: 'OpenRouter', 'kimi-key': 'Kimi Code' };
 const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 // a run that ended for a reason on the provider's side, not the agent's
 const PROVIDER_CODES = ['auth', 'quota_exhausted', 'rate_limited', 'provider_error', 'provider_unavailable', 'network', 'timeout', 'overloaded', 'upstream', 'model_unavailable', 'model_unsuitable', 'model_no_tools', 'concurrency_limit'];

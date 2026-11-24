@@ -72,7 +72,7 @@ function mount(route, d) {
 /* currentWhy(seat) — Settings › Models' Why column: only when something is unusual, and from the chain's CURRENT
  * evaluation (each entry's ok/why as the tool measured it now), never the reason of the last move (that one goes stale:
  * "checking local sign-in" an hour after the provider recovered). null when the seat is where it should be. */
-const PNAME = { 'claude-cli': 'Claude', custom: 'MiniMax', deepseek: 'DeepSeek', minimax: 'MiniMax' };
+const PNAME = { 'claude-cli': 'Claude', custom: 'MiniMax', deepseek: 'DeepSeek', minimax: 'MiniMax', 'kimi-key': 'Kimi Code' };
 const pname = e => (e && (PNAME[e.provider] || e.provider)) || 'its model';
 function currentWhy(s) {
   const base = chainWhy(s);

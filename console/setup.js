@@ -76,34 +76,50 @@ module.exports = function setup(deps) {
   const OFFER = [
     { id: 'claude-cli', name: 'Claude subscription', how: 'signin', unmetered: true, blurb: 'Your Claude Pro or Max plan, through Claude Code on this machine. Flat fee: nothing is billed per token.' },
     { id: 'custom', name: 'MiniMax Coding Plan', how: 'key', unmetered: true, /* baseUrl, keyUrl: offerNow() from company.json providers.minimax */ blurb: 'A MiniMax plan key. Flat fee, paced against the plan.' },
+    { id: 'kimi-key', name: 'Kimi Code', how: 'key', unmetered: true, /* baseUrl, keyUrl: offerNow() from company.json providers.kimi */ blurb: 'A Kimi Code or Moonshot API key.' },
     { id: 'deepseek', name: 'DeepSeek', how: 'key', unmetered: false, keyUrl: 'https://platform.deepseek.com/api_keys', blurb: 'Pay per token from a prepaid balance. Needs a daily cap in step 3.' },
     { id: 'openrouter', name: 'OpenRouter', how: 'key', unmetered: false, keyUrl: 'https://openrouter.ai/keys', blurb: 'One key for many models, pay per token. Needs a daily cap in step 3.' },
     { id: 'anthropic', name: 'Anthropic API', how: 'key', unmetered: false, keyUrl: 'https://console.anthropic.com/settings/keys', blurb: 'Claude by API key, pay per token. Needs a daily cap in step 3.' },
   ];
-  const FALLBACK_MODEL = { anthropic: 'claude-haiku-4-5', openrouter: 'deepseek/deepseek-chat' };
+  const FALLBACK_MODEL = { anthropic: 'claude-haiku-4-5', openrouter: 'deepseek/deepseek-chat', 'kimi-key': 'kimi-for-coding' };
   const offerOf = id => OFFER.find(o => o.id === id);
 
-  /* ---------- the MiniMax endpoint (company.json providers.minimax; company/tools/lib/minimax-endpoint.js) ---------- */
+  /* ---------- endpoint-backed key providers (MiniMax in providers.minimax, Kimi Code in providers.kimi) ---------- */
   const MME = require(path.join(__dirname, '..', 'company', 'tools', 'lib', 'minimax-endpoint.js'));
+  const KE = require(path.join(__dirname, '..', 'company', 'tools', 'lib', 'kimi-endpoint.js'));
+  const EP_META = {
+    custom: { mod: MME, cfgKey: 'minimax', title: 'MiniMax' },
+    'kimi-key': { mod: KE, cfgKey: 'kimi', title: 'Kimi Code' },
+  };
   const mmNow = () => MME.read(co.ROOT);
-  // the endpoint a request asks for ({region, baseUrl?, other?}), or the stored one when it names none
-  function mmWanted(b) {
-    if (!b || (b.region === undefined && b.baseUrl === undefined)) return { ep: mmNow(), explicit: false };
-    const ep = MME.resolve({ region: b.region || 'custom', baseUrl: b.baseUrl, other: b.other === true });
+  const keNow = () => KE.read(co.ROOT);
+  function epWanted(id, b) {
+    const meta = EP_META[id]; if (!meta) return null;
+    const mod = meta.mod;
+    if (!b || (b.region === undefined && b.baseUrl === undefined)) return { ep: mod.read(co.ROOT), explicit: false };
+    const ep = mod.resolve({ region: b.region || 'custom', baseUrl: b.baseUrl, other: b.other === true });
     if (!ep.ok) throw new HttpError(400, ep.error, { code: ep.code || 'bad-endpoint' });
     return { ep, explicit: true };
   }
-  const mmView = ep => ({ region: ep.region, label: ep.label, plain: MME.plain(ep), custom: ep.custom, other: !!ep.other, baseUrl: ep.baseUrl, keyUrl: ep.keyUrl,
-    usageUrl: ep.usageUrl, warnings: ep.warnings || [], problem: ep.problem || null, stored: !!ep.stored, choices: MME.choices() });
-  // the offer as the owner sees it: MiniMax's address and key page follow the stored endpoint
-  function offerNow(o) { if (o.id !== 'custom') return o; const ep = mmNow(); return Object.assign({}, o, { baseUrl: ep.baseUrl, keyUrl: ep.keyUrl, endpoint: mmView(ep) }); }
-  function saveEndpoint(ep, prev) {
+  const mmWanted = b => epWanted('custom', b);
+  const epView = (mod, ep) => ({ region: ep.region, label: ep.label, plain: mod.plain(ep), custom: ep.custom, other: !!ep.other, baseUrl: ep.baseUrl, keyUrl: ep.keyUrl,
+    usageUrl: ep.usageUrl, warnings: ep.warnings || [], problem: ep.problem || null, stored: !!ep.stored, choices: mod.choices() });
+  const mmView = ep => epView(MME, ep);
+  const keView = ep => epView(KE, ep);
+  function offerNow(o) {
+    const meta = EP_META[o.id]; if (!meta) return o;
+    const ep = meta.mod.read(co.ROOT);
+    return Object.assign({}, o, { baseUrl: ep.baseUrl, keyUrl: ep.keyUrl, endpoint: epView(meta.mod, ep) });
+  }
+  function saveEndpointFor(id, ep, prev) {
+    const meta = EP_META[id]; if (!meta) return;
     const cfg = readJson(F.company, null); if (!cfg) bad('company/company.json is missing or not JSON', 500);
-    cfg.providers = Object.assign({}, cfg.providers || {}, { minimax: MME.entryOf(ep, owner()) });
+    cfg.providers = Object.assign({}, cfg.providers || {}, { [meta.cfgKey]: meta.mod.entryOf(ep, owner()) });
     writeJson(F.company, cfg);
     co.config.providers = cfg.providers;
-    decision('set the MiniMax endpoint to ' + MME.plain(ep) + (ep.custom ? ' (' + ep.baseUrl + ')' : '') + (prev && prev.stored ? ', was ' + MME.plain(prev) : '') + ' (company.json providers.minimax)');
+    decision('set the ' + meta.title + ' endpoint to ' + meta.mod.plain(ep) + (ep.custom ? ' (' + ep.baseUrl + ')' : '') + (prev && prev.stored ? ', was ' + meta.mod.plain(prev) : '') + ' (company.json providers.' + meta.cfgKey + ')');
   }
+  const saveEndpoint = (ep, prev) => saveEndpointFor('custom', ep, prev);
   const scrubKey = (s, key) => String(s == null ? '' : s).split(key || '\u0000').join('[key]').slice(0, 160);
 
   function budget() { return Object.assign({}, readJson(F.budgetDefault, {}), readJson(F.budget, {}) || {}); }
@@ -306,21 +322,20 @@ module.exports = function setup(deps) {
       return Object.assign({ ok: true, connected: true }, await setDefault(id, b.model, false));
     }
     let key = String(b.key || '').replace(/\s+/g, '');
-    // MiniMax: the endpoint asked for (or the stored one). Switching it re-checks the key on the new endpoint before
-    // anything is saved; with no key pasted, the key the company already holds is used for that check.
-    const mm = id === 'custom' ? mmWanted(b) : null;
-    const mmPrev = mm ? mmNow() : null;
-    const switching = !!(mm && mm.explicit && !MME.same(mm.ep, mmPrev));
+    // Endpoint-backed providers (MiniMax, Kimi Code): switching endpoint re-checks the key before anything is saved.
+    const meta = EP_META[id] || null;
+    const epReq = meta ? epWanted(id, b) : null;
+    const epPrev = epReq ? meta.mod.read(co.ROOT) : null;
+    const switching = !!(epReq && epReq.explicit && !meta.mod.same(epReq.ep, epPrev));
     let keyFromStore = false;
-    if (switching && !key) { key = MME.storedKey(co.ROOT); keyFromStore = !!key; if (!key) bad('paste your MiniMax key: switching the endpoint checks the key against the new one first'); }
-    const baseUrl = mm ? mm.ep.baseUrl : String(b.baseUrl || o.baseUrl || '').trim();
+    if (switching && !key) { key = meta.mod.storedKey(co.ROOT); keyFromStore = !!key; if (!key) bad('paste your ' + meta.title + ' key: switching the endpoint checks the key against the new one first'); }
+    const baseUrl = epReq ? epReq.ep.baseUrl : String(b.baseUrl || o.baseUrl || '').trim();
     const presentAlready = readySet(sp).has(id);
     if (!key && !presentAlready) bad('paste the API key');
     if (key) {
       const v = await stationPost('providers/validate', { provider: id, key, baseUrl: baseUrl || undefined }, 25000);
       if (!v.ok || !v.data || !v.data.credentialVerified) {
-        // MiniMax: in plain words (the owner sees this line as it is); the station's own words for any other provider
-        if (mm) bad('MiniMax ' + MME.plain(mm.ep) + ' did not accept ' + (keyFromStore ? 'the key on file' : 'that key') + (v.data && v.data.reachable === false ? ': it could not be reached from the station machine.' : '. Check the key, or pick the region where your account is.'));
+        if (epReq) bad(meta.title + ' ' + meta.mod.plain(epReq.ep) + ' did not accept ' + (keyFromStore ? 'the key on file' : 'that key') + (v.data && v.data.reachable === false ? ': it could not be reached from the station machine.' : '. Check the key, or pick the region where your account is.'));
         bad('the provider did not accept that key' + (v.data && v.data.error ? ': ' + scrubKey(v.data.error, key) : v.error ? ': ' + scrubKey(v.error, key) : ''));
       }
       let c = await stationPost('providers/connect', { provider: id, key, baseUrl: baseUrl || undefined }, 50000);
@@ -333,7 +348,7 @@ module.exports = function setup(deps) {
     }
     // the key worked on this endpoint and the station holds it: now the endpoint is saved (one place: company.json)
     let endpoint = null;
-    if (mm) { if (mm.explicit && (switching || !mmPrev.stored)) saveEndpoint(mm.ep, mmPrev); endpoint = mmView(mm.explicit ? mm.ep : mmPrev); }
+    if (epReq) { if (epReq.explicit && (switching || !epPrev.stored)) saveEndpointFor(id, epReq.ep, epPrev); endpoint = epView(meta.mod, epReq.explicit ? epReq.ep : epPrev); }
     // keepDefault: only set or replace the key (Settings › Connections and keys); who new hires run on stays as it is
     if (b.keepDefault === true) {
       if (!key) bad('paste the API key');
@@ -345,23 +360,24 @@ module.exports = function setup(deps) {
   async function validate(b) {
     const id = String(b.provider || ''); const o = offerOf(id); if (!o || o.how !== 'key') bad('validate takes a key provider');
     const key = String(b.key || '').replace(/\s+/g, ''); if (!key) bad('paste the API key');
-    const mm = id === 'custom' ? mmWanted(b) : null;
-    const v = await stationPost('providers/validate', { provider: id, key, baseUrl: mm ? mm.ep.baseUrl : b.baseUrl || o.baseUrl || undefined }, 25000);
+    const meta = EP_META[id] || null;
+    const epReq = meta ? epWanted(id, b) : null;
+    const v = await stationPost('providers/validate', { provider: id, key, baseUrl: epReq ? epReq.ep.baseUrl : b.baseUrl || o.baseUrl || undefined }, 25000);
     if (!v.ok && !v.data) throw new HttpError(502, 'station unreachable: ' + scrubKey(v.error || 'HTTP ' + v.status, key));
     const d = v.data || {};
     return Object.assign({ ok: true, provider: id, valid: !!d.credentialVerified, reachable: !!d.reachable, error: d.credentialVerified ? null : scrubKey(d.error || 'not verified', key), modelCount: d.modelCount || 0 },
-      mm ? { endpoint: mmView(mm.ep) } : {});
+      epReq ? { endpoint: epView(meta.mod, epReq.ep) } : {});
   }
-  // "Find my endpoint": try the key on each MiniMax region through the station (never from the browser), in order,
-  // and name the one that answers. Nothing is saved; the owner then connects with that region selected.
+  // "Find my endpoint": try the key on each region for MiniMax (`custom`) or Kimi Code (`kimi-key`) through the station.
   async function detect(b) {
-    const id = String(b.provider || 'custom'); if (id !== 'custom') bad('finding the endpoint is for MiniMax only');
+    const id = String(b.provider || 'custom');
+    const meta = EP_META[id]; if (!meta) bad('finding the endpoint is for MiniMax or Kimi Code only');
     let key = String(b.key || '').replace(/\s+/g, ''); let fromStore = false;
-    if (!key) { key = MME.storedKey(co.ROOT); fromStore = !!key; }
-    if (!key) bad('paste your MiniMax key first');
+    if (!key) { key = meta.mod.storedKey(co.ROOT); fromStore = !!key; }
+    if (!key) bad('paste your ' + meta.title + ' key first');
     const tried = [];
-    for (const region of MME.ORDER) {
-      const ep = MME.resolve({ region });
+    for (const region of meta.mod.ORDER) {
+      const ep = meta.mod.resolve({ region });
       const v = await stationPost('providers/validate', { provider: id, key, baseUrl: ep.baseUrl }, 25000);
       if (!v.ok && !v.data) throw new HttpError(502, 'the station is not answering, so the key could not be tried (' + scrubKey(v.error || 'HTTP ' + v.status, key) + ')');
       const d = v.data || {};
@@ -373,11 +389,14 @@ module.exports = function setup(deps) {
     const hit = tried.find(t => t.valid);
     const keyWord = fromStore ? 'The key on file' : 'Your key';
     if (hit) return { ok: true, found: hit.region, label: hit.label, why: 'found', tried, fromStore,
-      text: keyWord + ' works on ' + hit.label + '.' + (hit.region === 'global' ? '' : ' ' + tried.filter(t => !t.valid).map(t => t.label).join(' and ') + ' did not accept it.') };
+      text: keyWord + ' works on ' + hit.label + '.' + (tried.length <= 1 ? '' : ' ' + tried.filter(t => !t.valid).map(t => t.label).join(' and ') + ' did not accept it.') };
     const down = tried.filter(t => !t.reachable);
     const why = !down.length ? 'bad-key' : down.length === tried.length ? 'network' : 'mixed';
-    const text = why === 'bad-key' ? 'Neither Global nor Mainland China accepted ' + (fromStore ? 'the key on file' : 'this key') + '. Check that you copied all of it, from the MiniMax site where your account is, and that the plan is active.'
-      : why === 'network' ? 'Neither MiniMax region could be reached from the station machine, so the key was not checked. Check the station\'s internet connection and try again.'
+    const text = why === 'bad-key'
+      ? (id === 'custom'
+        ? 'Neither Global nor Mainland China accepted ' + (fromStore ? 'the key on file' : 'this key') + '. Check that you copied all of it, from the MiniMax site where your account is, and that the plan is active.'
+        : 'None of the ' + meta.title + ' regions accepted ' + (fromStore ? 'the key on file' : 'this key') + '. Check that you copied all of it, and that the plan is active.')
+      : why === 'network' ? (id === 'custom' ? 'Neither MiniMax region' : 'None of the ' + meta.title + ' regions') + ' could be reached from the station machine, so the key was not checked. Check the station\'s internet connection and try again.'
       : tried.map(t => t.label + (t.reachable ? ' did not accept the key' : ' could not be reached')).join('; ') + '. Try again in a minute; if it keeps happening, check the station\'s internet connection.';
     return { ok: true, found: null, why, tried, fromStore, text };
   }
@@ -447,6 +466,7 @@ module.exports = function setup(deps) {
       ['POST', /^\/api\/setup\/provider\/validate$/, (m, q, b) => validate(b)],
       ['POST', /^\/api\/setup\/provider\/detect$/, (m, q, b) => detect(b)],
       ['GET', /^\/api\/setup\/minimax-endpoint$/, () => ({ ok: true, endpoint: mmView(mmNow()) })],
+      ['GET', /^\/api\/setup\/kimi-endpoint$/, () => ({ ok: true, endpoint: keView(keNow()) })],
       ['POST', /^\/api\/setup\/budget$/, (m, q, b) => setBudget(b)],
       ['POST', /^\/api\/setup\/charter$/, (m, q, b) => setCharter(b)],
       ['GET', /^\/api\/setup\/charter$/, () => charterView()],
