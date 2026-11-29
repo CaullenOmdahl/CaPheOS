@@ -438,9 +438,20 @@ module.exports = function setup(deps) {
     return { ok: true, placeholders: [], charter: charterFields() };
   }
 
+  /* ---------- the alarm (the certify check `liveness`) ----------
+   * The check needs the module on, a dispatcher heartbeat and one test alert. This does the first and the last as the
+   * owner; the heartbeat arrives with the dispatcher's next tick. Safe to press again: it only sends another test. */
+  async function setupAlarm() {
+    const on = !!(((readJson(co.p('company', 'state', 'modules.json'), {}) || {}).enabled || {}).liveness);
+    if (!on) await runApi('module.js', ['enable', 'liveness', '--by', owner(), '--json'], { timeout: 180000 });
+    await runApi('liveness.js', ['ping'], { timeout: 60000 });
+    return { ok: true, enabledNow: !on };
+  }
+
   return {
     routes: [
       ['GET', /^\/api\/setup$/, () => status()],
+      ['POST', /^\/api\/setup\/alarm$/, () => setupAlarm()],
       ['POST', /^\/api\/setup\/company$/, (m, q, b) => setCompany(b)],
       ['POST', /^\/api\/setup\/provider$/, (m, q, b) => connect(b)],
       ['POST', /^\/api\/setup\/provider\/validate$/, (m, q, b) => validate(b)],
