@@ -443,8 +443,12 @@ module.exports = function setup(deps) {
    * owner; the heartbeat arrives with the dispatcher's next tick. Safe to press again: it only sends another test. */
   async function setupAlarm() {
     const on = !!(((readJson(co.p('company', 'state', 'modules.json'), {}) || {}).enabled || {}).liveness);
-    if (!on) await runApi('module.js', ['enable', 'liveness', '--by', owner(), '--json'], { timeout: 180000 });
-    await runApi('liveness.js', ['ping'], { timeout: 60000 });
+    if (!on) {
+      await runApi('module.js', ['enable', 'liveness', '--by', owner(), '--json'], { timeout: 180000 });
+      decision('switched on the alarm (the Liveness module)');
+    }
+    try { await runApi('liveness.js', ['ping'], { timeout: 60000 }); }
+    catch (e) { throw new HttpError(502, 'The alarm is on, but the test message could not be sent. Check how the company reaches you, then press the button again.', e.detail); }
     return { ok: true, enabledNow: !on };
   }
 
