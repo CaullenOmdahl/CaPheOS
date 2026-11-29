@@ -230,7 +230,7 @@ export async function render(root, ctx) {
       h('div', { role: 'radiogroup', 'aria-label': 'Daily budget', class: 'grid', style: 'grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px' },
         BUDGETS.map(x => h('button', { type: 'button', role: 'radio', class: 'choice', 'aria-checked': cur === x && !keep.customBudget ? 'true' : 'false', onclick: () => choose(x) }, h('span', { class: 'label' }, x.label), h('span', { class: 'caption' }, x.what))),
         h('button', { type: 'button', role: 'radio', class: 'choice', 'aria-checked': !cur || keep.customBudget ? 'true' : 'false', onclick: () => { keep.customBudget = true; custom.hidden = false; daily.focus(); } },
-          h('span', { class: 'label' }, cur ? 'Custom' : 'Custom: $' + b.dailyUsd + ' a day'), h('span', { class: 'caption' }, cur ? 'Your own numbers.' : 'Up to $' + b.perAgentUsd + ' per member.'))),
+          h('span', { class: 'label' }, cur ? 'Custom' : 'Custom: $' + b.dailyUsd + ' a day'), h('span', { class: 'caption' }, cur ? 'Your own numbers.' : Number(b.perAgentUsd) > 0 ? 'Up to $' + b.perAgentUsd + ' per member.' : 'No per-member limit.'))),
       custom, err, b.setBy ? h('span', { class: 'caption muted' }, 'Last set by ' + b.setBy + (b.setAt ? ' on ' + String(b.setAt).slice(0, 10) : '') + '.') : null];
   }
 
