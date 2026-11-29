@@ -65,7 +65,7 @@ const SETTLE_MIN = 10;
 const FAILOVER = { mode: 'live', errorsInARow: 3, errorHoldMin: 60, recoverAfterMin: 30, upAtMostEveryMin: 60 };
 const MAX_CHAIN = 8;
 const SUBS = ['claude-cli', 'custom'];
-const NAMES = { 'claude-cli': 'Claude', custom: 'MiniMax', deepseek: 'DeepSeek', openrouter: 'OpenRouter' };
+const NAMES = { 'claude-cli': 'Claude', custom: 'MiniMax', deepseek: 'DeepSeek', openrouter: 'OpenRouter', 'kimi-key': 'Kimi Code' };
 const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 // a run that ended for a reason on the provider's side, not the agent's
 const PROVIDER_CODES = ['auth', 'billing', 'quota_exhausted', 'rate_limit', 'rate_limited', 'server_error', 'provider_error', 'provider_unavailable', 'network', 'unreachable', 'tls_certificate', 'timeout', 'overloaded', 'upstream', 'model_not_found', 'model_unavailable', 'model_unsuitable', 'model_no_tools', 'template_refusal', 'endpoint_mismatch', 'call_too_expensive', 'local_memory', 'local_timeout', 'concurrency_limit'];
@@ -649,6 +649,8 @@ function hireChain(cand, providers, pol) {
   const rm = (pol.routing && pol.routing.models) || {};
   const subs = [rm.sonnet, rm.haiku, rm.minimax].filter(Boolean).concat([{ provider: 'claude-cli', model: 'claude-sonnet-5-5' }]);
   if (!out.some(e => SUBS.includes(e.provider))) { const s = subs.find(e => e && SUBS.includes(e.provider) && conn(e.provider) && ok(e)); if (s) add(s); }
+  const kimi = { provider: 'kimi-key', model: 'kimi-for-coding' };
+  if (conn(kimi.provider) && ok(kimi)) add(kimi);
   // the free fallback last, behind every subscription and paid entry (docs/FREE-MODELS.md); only while the policy allows it
   if (out.length && FM.aliasAllowed(pol)) add({ provider: FM.PROVIDER, model: FM.ALIAS });
   return out;

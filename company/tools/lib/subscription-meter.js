@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const co = require('./company');
 const readJ = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
-const NAMES = { 'claude-cli': 'Claude', anthropic: 'Claude', custom: 'MiniMax', minimax: 'MiniMax', deepseek: 'DeepSeek', openrouter: 'OpenRouter' };
+const NAMES = { 'claude-cli': 'Claude', anthropic: 'Claude', custom: 'MiniMax', minimax: 'MiniMax', deepseek: 'DeepSeek', openrouter: 'OpenRouter', 'kimi-key': 'Kimi Code' };
 const METERED = new Set(['deepseek', 'openrouter']);
 const METER_KEY = { 'claude-cli': 'claude', custom: 'minimax', minimax: 'minimax' };
 

@@ -179,10 +179,18 @@ export async function render(root, ctx) {
   function keyCard(d, p) {
     const err = errP(); const note = h('p', { class: 'caption', role: 'status' });
     const key = h('input', { class: 'input', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: p.present ? 'A key is saved. Paste a new one to replace it' : 'Paste the API key', 'aria-label': p.name + ' API key' });
-    const sub = p.id === 'custom' ? h('input', { type: 'checkbox', checked: true }) : null;
-    // MiniMax: where the account is (company.json providers.minimax); switching it re-checks the key before saving
+    const sub = p.id === 'custom' || p.id === 'kimi-key' ? h('input', { type: 'checkbox', checked: true }) : null;
+    // Endpoint-backed key providers (MiniMax, Kimi Code): switching endpoint re-checks the key before saving
     const keyLink = p.keyUrl ? h('a', { href: p.keyUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Get a key →') : null;
-    const ep = p.id === 'custom' ? endpointPicker({ endpoint: p.endpoint, getKey: () => key.value, showCurrent: p.ready, saveLabel: p.ready && !key.value ? 'Switch endpoint' : 'Connect', onChange: () => relabel() }) : null;
+    const ep = p.id === 'custom' || p.id === 'kimi-key' ? endpointPicker({
+      provider: p.id,
+      title: p.id === 'kimi-key' ? 'Where is your Kimi / Moonshot account?' : undefined,
+      urlLabel: p.id === 'kimi-key' ? 'Custom Kimi / Moonshot base URL' : undefined,
+      otherLabel: p.id === 'kimi-key' ? 'This is not a Kimi or Moonshot address (my key will be sent to it)' : undefined,
+      detectMsg: p.id === 'kimi-key' ? 'Trying your key on Kimi Code and Moonshot regions…' : undefined,
+      endpoint: p.endpoint, getKey: () => key.value, showCurrent: p.ready,
+      saveLabel: p.ready && !key.value ? 'Switch endpoint' : 'Connect', onChange: () => relabel(),
+    }) : null;
     const epBody = () => ep ? ep.value() : {};
     const validate = Button('Validate', { variant: 'secondary', size: 'sm', onClick: async () => {
       err.textContent = ''; note.textContent = 'Checking with ' + p.name + (ep ? ' (' + ep.label() + ')' : '') + '…'; validate.disabled = true;

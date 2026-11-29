@@ -58,7 +58,15 @@ async function drawKeys(el, app) {
     const key = h('input', { class: 'input', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: 'Paste the new key', 'aria-label': p.name + ' API key', style: 'max-width:420px' });
     const err = h('p', { class: 'err-line', role: 'status' });
     // MiniMax: the endpoint picker; with no new key, a changed endpoint is a switch (the key on file is re-checked there)
-    const ep = p.id === 'custom' ? endpointPicker({ endpoint: p.endpoint, getKey: () => key.value, showCurrent: true, saveLabel: 'Save', onChange: () => { save.textContent = !key.value && ep.changed() ? 'Switch endpoint' : 'Save key'; } }) : null;
+    const ep = p.id === 'custom' || p.id === 'kimi-key' ? endpointPicker({
+      provider: p.id,
+      title: p.id === 'kimi-key' ? 'Where is your Kimi / Moonshot account?' : undefined,
+      urlLabel: p.id === 'kimi-key' ? 'Custom Kimi / Moonshot base URL' : undefined,
+      otherLabel: p.id === 'kimi-key' ? 'This is not a Kimi or Moonshot address (my key will be sent to it)' : undefined,
+      detectMsg: p.id === 'kimi-key' ? 'Trying your key on Kimi Code and Moonshot regions…' : undefined,
+      endpoint: p.endpoint, getKey: () => key.value, showCurrent: true, saveLabel: 'Save',
+      onChange: () => { save.textContent = !key.value && ep.changed() ? 'Switch endpoint' : 'Save key'; },
+    }) : null;
     const save = Button('Save key', { variant: 'primary', size: 'sm', onClick: async () => {
       const switchOnly = ep && !key.value.trim() && ep.changed();
       if (!key.value.trim() && !switchOnly) { err.textContent = 'Paste the key first.'; return; }

@@ -1,0 +1,59 @@
+# 0030-kimi-key-provider.diff
+# Add an API-key Kimi Code / Moonshot provider (`kimi-key`) alongside the device-OAuth `kimi` provider
+# in sidecar/providers/registry.js so CaPheOS consoles and stations can connect a Kimi Code or Moonshot API key
+# without altering the existing `kimi` OAuth flow.
+#
+# Apply:  git -C starnet apply --3way --whitespace=nowarn ../company/patches/0030-kimi-key-provider.diff
+# Revert: git -C starnet apply -R ../company/patches/0030-kimi-key-provider.diff
+--- a/sidecar/providers/registry.js
++++ b/sidecar/providers/registry.js
+@@ -146,6 +146,49 @@
+       ],
+       order: 12
+     },
++    {
++      // KIMI CODE API KEY — Kimi Code (api.kimi.com/coding/v1 or api.kimi.ai/coding/v1) or Moonshot AI
++      // (api.moonshot.ai/v1 or api.moonshot.cn/v1) via API key, separate from device-OAuth `kimi`.
++      id: 'kimi-key',
++      aliases: ['kimicode', 'kimi-code-key', 'moonshot-api'],
++      name: 'Kimi Code',
++      label: 'KIMI CODE',
++      endpoint: 'api.kimi.com/coding/v1',
++      blurb: 'Kimi Code or Moonshot API key',
++      live: true,
++      adapter: 'openai-compatible',
++      apiMode: 'chat_completions',
++      authType: 'api_key',
++      keyRequired: true,
++      keyEnv: ['KIMI_API_KEY', 'MOONSHOT_API_KEY'],
++      modelsRequireAuth: true,
++      requiresBaseUrl: true,
++      baseUrl: 'https://api.kimi.com/coding/v1',
++      baseUrlEnv: ['KIMI_BASE_URL', 'MOONSHOT_BASE_URL'],
++      chatPath: '/chat/completions',
++      modelsPath: '/models',
++      defaultReasoningEffort: 'none',
++      wireReasoningEffort: true,
++      reasoningOffEffort: 'none',
++      replayReasoningContent: true,
++      unmetered: true,
++      credentialPool: false,
++      supportsTools: true,
++      supportsReasoning: null,
++      extraHeaders: {
++        'X-Msh-Platform': 'kimi_cli',
++        'X-Msh-Version': '1.0.0',
++        'X-Msh-Device-Name': 'starnet',
++        'X-Msh-Device-Model': 'starnet'
++      },
++      staticModels: [
++        { id: 'kimi-for-coding', name: 'Kimi for Coding', context_length: 256000, supportsTools: true, supportsReasoning: false },
++        { id: 'kimi-k2.7-code', name: 'Kimi K2.7 Code', context_length: 262144, supportsTools: true, supportsReasoning: false },
++        { id: 'kimi-k3', name: 'Kimi K3', context_length: 1048576, supportsTools: true, supportsReasoning: false },
++        { id: 'kimi-k2.5', name: 'Kimi K2.5', context_length: 262144, supportsTools: true, supportsReasoning: false }
++      ],
++      order: 13
++    },
+     {
+       id: 'starnet',
+       aliases: ['starnet-cloud', 'managed'],

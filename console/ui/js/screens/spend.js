@@ -7,7 +7,7 @@ import * as events from '../events.js';
 import { mountPanels } from '../panels.js';
 import { groupSeats, usageLine } from '../plain.js';
 
-const PROVIDER = { 'claude-cli': 'Claude subscription', claude: 'Claude', anthropic: 'Anthropic API', deepseek: 'DeepSeek', custom: 'MiniMax', minimax: 'MiniMax', openrouter: 'OpenRouter', openai: 'OpenAI', unknown: 'Not recorded' };
+const PROVIDER = { 'claude-cli': 'Claude subscription', claude: 'Claude', anthropic: 'Anthropic API', deepseek: 'DeepSeek', custom: 'MiniMax', minimax: 'MiniMax', 'kimi-key': 'Kimi Code', openrouter: 'OpenRouter', openai: 'OpenAI', unknown: 'Not recorded' };
 const usd = v => '$' + (Number(v) || 0).toFixed(Number(v) >= 10 ? 0 : 2);
 const pct = v => v == null ? '—' : Math.round(v) + '%';
 

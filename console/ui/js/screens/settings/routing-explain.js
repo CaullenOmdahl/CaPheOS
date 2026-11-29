@@ -5,7 +5,7 @@
 // checks the wording. t.heldGuard comes from `routing.js status --json`: { providers (the trial's pauseWhenHeld),
 // subscriptions (its arms' providers the pacer meters as subscriptions), missing (subscriptions an arm runs on that do
 // not pause it) }.
-export const PNAME = { 'claude-cli': 'Claude', custom: 'MiniMax', deepseek: 'DeepSeek' };
+export const PNAME = { 'claude-cli': 'Claude', custom: 'MiniMax', deepseek: 'DeepSeek', 'kimi-key': 'Kimi Code' };
 const pname = p => PNAME[p] || p;
 const or = xs => xs.length <= 1 ? (xs[0] || '') : xs.slice(0, -1).join(', ') + ' or ' + xs[xs.length - 1];
 const and = xs => xs.length <= 1 ? (xs[0] || '') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
