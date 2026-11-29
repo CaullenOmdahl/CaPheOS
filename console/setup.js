@@ -126,8 +126,7 @@ module.exports = function setup(deps) {
   }
 
   /* ---------- charter ---------- */
-  const PH = /\{\{[A-Z_]+\}\}|<(?!none yet>)[A-Za-z][^<>\n]{0,200}>/g;   // the same test as onboard.js --certify
-  function placeholders(text) { const body = String(text || '').replace(/<!--[\s\S]*?-->/g, '').replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, ''); return [...new Set(body.match(PH) || [])]; }
+  const { placeholders } = require('../company/tools/lib/charter-blanks');   // the same test as onboard.js --certify
   function section(md, heading) {
     const re = new RegExp('(^|\\n)## ' + heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[ \\t]*\\n([\\s\\S]*?)(?=\\n## |$)');
     const m = re.exec(md); return m ? m[2].trim() : null;
@@ -439,9 +438,24 @@ module.exports = function setup(deps) {
     return { ok: true, placeholders: [], charter: charterFields() };
   }
 
+  /* ---------- the alarm (the certify check `liveness`) ----------
+   * The check needs the module on, a dispatcher heartbeat and one test alert. This does the first and the last as the
+   * owner; the heartbeat arrives with the dispatcher's next tick. Safe to press again: it only sends another test. */
+  async function setupAlarm() {
+    const on = !!(((readJson(co.p('company', 'state', 'modules.json'), {}) || {}).enabled || {}).liveness);
+    if (!on) {
+      await runApi('module.js', ['enable', 'liveness', '--by', owner(), '--json'], { timeout: 180000 });
+      decision('switched on the alarm (the Liveness module)');
+    }
+    try { await runApi('liveness.js', ['ping'], { timeout: 60000 }); }
+    catch (e) { throw new HttpError(502, 'The alarm is on, but the test message could not be sent. Check how the company reaches you, then press the button again.', e.detail); }
+    return { ok: true, enabledNow: !on };
+  }
+
   return {
     routes: [
       ['GET', /^\/api\/setup$/, () => status()],
+      ['POST', /^\/api\/setup\/alarm$/, () => setupAlarm()],
       ['POST', /^\/api\/setup\/company$/, (m, q, b) => setCompany(b)],
       ['POST', /^\/api\/setup\/provider$/, (m, q, b) => connect(b)],
       ['POST', /^\/api\/setup\/provider\/validate$/, (m, q, b) => validate(b)],

@@ -230,7 +230,7 @@ export async function render(root, ctx) {
       h('div', { role: 'radiogroup', 'aria-label': 'Daily budget', class: 'grid', style: 'grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px' },
         BUDGETS.map(x => h('button', { type: 'button', role: 'radio', class: 'choice', 'aria-checked': cur === x && !keep.customBudget ? 'true' : 'false', onclick: () => choose(x) }, h('span', { class: 'label' }, x.label), h('span', { class: 'caption' }, x.what))),
         h('button', { type: 'button', role: 'radio', class: 'choice', 'aria-checked': !cur || keep.customBudget ? 'true' : 'false', onclick: () => { keep.customBudget = true; custom.hidden = false; daily.focus(); } },
-          h('span', { class: 'label' }, cur ? 'Custom' : 'Custom: $' + b.dailyUsd + ' a day'), h('span', { class: 'caption' }, cur ? 'Your own numbers.' : 'Up to $' + b.perAgentUsd + ' per member.'))),
+          h('span', { class: 'label' }, cur ? 'Custom' : 'Custom: $' + b.dailyUsd + ' a day'), h('span', { class: 'caption' }, cur ? 'Your own numbers.' : Number(b.perAgentUsd) > 0 ? 'Up to $' + b.perAgentUsd + ' per member.' : 'No per-member limit.'))),
       custom, err, b.setBy ? h('span', { class: 'caption muted' }, 'Last set by ' + b.setBy + (b.setAt ? ' on ' + String(b.setAt).slice(0, 10) : '') + '.') : null];
   }
 
@@ -311,6 +311,12 @@ export async function render(root, ctx) {
     if (i < 0) return h('a', { href: FIX_ROUTE[step] || '#/settings', class: 'body-s' }, 'Fix it →');
     return h('a', { href: '#step-' + step, class: 'body-s', onclick: e => { e.preventDefault(); open.add(step); draw(); document.getElementById('step-' + step).scrollIntoView({ behavior: 'smooth' }); } }, embedded ? 'Fix it above →' : 'Fix it in step ' + (i + 1) + ' →');
   }
+  // the `liveness` check has no step of its own: its control sits on its failed row
+  function alarmFix(c, err) {
+    if (/heartbeat/.test(c.missing || '') && !/never pinged|not enabled/.test(c.missing || '')) return h('span', { class: 'caption' }, 'The alarm is on. It needs one work cycle, usually up to 10 minutes. Then run the checks again.');
+    const b = Button('Turn on the alarm and send a test', { size: 'sm', onClick: () => act(b, err, () => post('/setup/alarm'), 'Test message sent to you. Run the checks again.') });
+    return h('div', { class: 'stack-4' }, h('span', { class: 'caption muted' }, 'It tells you if the company stops working. Pressing this sends you one test message.'), h('div', { class: 'row-8' }, b));
+  }
   function stepCertify(d) {
     const err = errP(); const note = h('p', { class: 'caption muted', role: 'status' });
     const runB = Button(d.lastCertify ? 'Run the checks again' : 'Run the checks', { variant: 'primary', onClick: async () => {
@@ -324,9 +330,10 @@ export async function render(root, ctx) {
       h('span', { class: 'stack-6', style: 'min-width:0;flex:1' }, h('span', { class: 'strong' }, CHECK_NAMES[c.id] || c.id.replace(/[-_]/g, ' ').replace(/^./, x => x.toUpperCase())),
         c.ok ? null : h('span', { class: 'body-s' }, 'Not yet.'),
         !c.ok && FIX[c.id] ? fixLink(d, FIX[c.id]) : null,
+        !c.ok && c.id === 'liveness' ? alarmFix(c, err) : null,
         !c.ok ? Details('Details', h('span', { class: 'caption' }, c.id + ': ' + (c.missing || 'failed')), cmdOf(c.missing) ? copyable(cmdOf(c.missing)) : null) : null),
       Tag(c.ok ? 'Passed' : 'Failed', { variant: 'status', status: c.ok ? 'online' : 'danger' })))) : h('p', { class: 'body-s muted' }, 'Not run yet.');
-    return [h('p', { class: 'body-s muted' }, 'Eleven checks that prove the company can actually run: the station answers, work is handed out on time, guardrails are applied, secrets are in place, backups verify, the charter is filled, the Founder loop is in place, and so on.'),
+    return [h('p', { class: 'body-s muted' }, (d.checks.length ? d.checks.length + ' checks' : 'A set of checks') + ' that prove the company can actually run: the station answers, work is handed out on time, guardrails are applied, secrets are in place, backups verify, the charter is filled, the Founder loop is in place, and so on.'),
       h('div', { class: 'row-8', style: 'align-items:center' }, runB, note), rows, err];
   }
 
